@@ -1,0 +1,385 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum RoleType {
+  SUPER_ADMIN
+  ADMIN
+  CONTENT_MANAGER
+  MODERATOR
+  SUBSCRIBER
+  GUEST
+}
+
+enum ContentType {
+  MOVIE
+  SERIES
+  LIVE_TV
+}
+
+enum StreamingType {
+  M3U8
+  TS
+  EMBED
+  MP4
+  EXTERNAL
+  YOUTUBE
+  VIMEO
+}
+
+enum VisibilityStatus {
+  DRAFT
+  PUBLISHED
+  HIDDEN
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String?   @unique
+  phone         String?   @unique
+  password      String?
+  googleId      String?
+  role          RoleType  @default(SUBSCRIBER)
+  isActive      Boolean   @default(true)
+  isBanned      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  profile       Profile?
+  devices       Device[]
+  sessions      Session[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  reviews       Review[]
+  watchHistory  WatchHistory[]
+  watchlist     Watchlist[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName String?
+  lastName  String?
+  avatarUrl String?
+  language  String?  @default("en")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Device {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId  String   @unique
+  deviceType String
+  os        String?
+  appVersion String?
+  lastActive DateTime @default(now())
+  createdAt DateTime @default(now())
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique @db.VarChar(512)
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Plan {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  price       Float
+  currency    String   @default("USD")
+  interval    String   // MONTHLY, YEARLY, QUARTERLY
+  features    Json?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId    String
+  plan      Plan     @relation(fields: [planId], references: [id])
+  status    String   // ACTIVE, CANCELLED, EXPIRED
+  startDate DateTime @default(now())
+  endDate   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payments  Payment[]
+}
+
+model Payment {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id])
+  amount         Float
+  currency       String
+  paymentMethod  String
+  transactionId  String   @unique
+  status         String   // SUCCESS, PENDING, FAILED
+  createdAt      DateTime @default(now())
+}
+
+model Movie {
+  id             String   @id @default(uuid())
+  title          String
+  slug           String   @unique
+  description    String?  @db.Text
+  releaseDate    DateTime?
+  duration       Int?     // in minutes
+  ageRating      String?
+  trailerUrl     String?
+  posterUrl      String?
+  landscapeUrl   String?
+  thumbnailUrl   String?
+  streamingType  StreamingType @default(MP4)
+  streamingUrl   String?  @db.Text
+  seoTitle       String?
+  seoDescription String?
+  status         VisibilityStatus @default(DRAFT)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  genres         MovieGenre[]
+  languages      MovieLanguage[]
+  casts          Cast[]
+  reviews        Review[]
+  watchHistory   WatchHistory[]
+  watchlist      Watchlist[]
+}
+
+model Series {
+  id             String   @id @default(uuid())
+  title          String
+  slug           String   @unique
+  description    String?  @db.Text
+  releaseDate    DateTime?
+  ageRating      String?
+  trailerUrl     String?
+  posterUrl      String?
+  landscapeUrl   String?
+  thumbnailUrl   String?
+  seoTitle       String?
+  seoDescription String?
+  status         VisibilityStatus @default(DRAFT)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  seasons        Season[]
+  genres         SeriesGenre[]
+  languages      SeriesLanguage[]
+  casts          Cast[]
+  reviews        Review[]
+  watchHistory   WatchHistory[]
+  watchlist      Watchlist[]
+}
+
+model Season {
+  id          String   @id @default(uuid())
+  seriesId    String
+  series      Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  seasonNumber Int
+  title       String?
+  description String?  @db.Text
+  posterUrl   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  episodes    Episode[]
+}
+
+model Episode {
+  id             String   @id @default(uuid())
+  seasonId       String
+  season         Season   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  episodeNumber  Int
+  title          String
+  description    String?  @db.Text
+  duration       Int?     // in minutes
+  thumbnailUrl   String?
+  streamingType  StreamingType @default(MP4)
+  streamingUrl   String?  @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  watchHistory   WatchHistory[]
+}
+
+model Genre {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  movies    MovieGenre[]
+  series    SeriesGenre[]
+}
+
+model Language {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  code      String   @unique // e.g., en, es, hi
+  createdAt DateTime @default(now())
+
+  movies    MovieLanguage[]
+  series    SeriesLanguage[]
+}
+
+model Actor {
+  id        String   @id @default(uuid())
+  name      String
+  bio       String?  @db.Text
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  casts     Cast[]
+}
+
+model Cast {
+  id        String   @id @default(uuid())
+  actorId   String
+  actor     Actor    @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  movieId   String?
+  movie     Movie?   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  seriesId  String?
+  series    Series?  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  character String?
+  roleType  String   // ACTOR, DIRECTOR, CREW
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movieId   String?
+  movie     Movie?   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  seriesId  String?
+  series    Series?  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  rating    Int      @default(5)
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model WatchHistory {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movieId     String?
+  movie       Movie?   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  seriesId    String?
+  series      Series?  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  episodeId   String?
+  episode     Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  progress    Int      @default(0) // seconds
+  isCompleted Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([userId, movieId])
+  @@unique([userId, episodeId])
+}
+
+model Watchlist {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movieId   String?
+  movie     Movie?   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  seriesId  String?
+  series    Series?  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, movieId])
+  @@unique([userId, seriesId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+}
+
+model AppSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+// Join Tables
+model MovieGenre {
+  movieId String
+  movie   Movie  @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  genreId String
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([movieId, genreId])
+}
+
+model SeriesGenre {
+  seriesId String
+  series   Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  genreId  String
+  genre    Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([seriesId, genreId])
+}
+
+model MovieLanguage {
+  movieId    String
+  movie      Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  languageId String
+  language   Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@id([movieId, languageId])
+}
+
+model SeriesLanguage {
+  seriesId   String
+  series     Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  languageId String
+  language   Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@id([seriesId, languageId])
+}
